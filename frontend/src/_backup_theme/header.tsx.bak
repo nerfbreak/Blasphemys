@@ -1,0 +1,55 @@
+"use client";
+
+import React from "react";
+import { useAuth } from "@/lib/auth-context";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { LogOut, Bell, Radio } from "lucide-react";
+
+interface HeaderProps {
+  sseConnected?: boolean;
+}
+
+export function Header({ sseConnected = true }: HeaderProps) {
+  const { user, logout } = useAuth();
+
+  return (
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="flex items-center gap-3">
+        <h1 className="text-sm font-semibold text-foreground tracking-tight">
+          Operations Center
+        </h1>
+        <div className="flex items-center gap-1.5 border-l border-border pl-3">
+          <Radio className={`h-3 w-3 ${sseConnected ? "text-emerald-500 animate-pulse" : "text-amber-500"}`} />
+          <span className="text-[11px] font-mono text-muted-foreground">
+            {sseConnected ? "SSE LIVE" : "CONNECTING..."}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <Badge variant={user?.role === "SUPERUSER" ? "default" : "secondary"} className="text-[10px] uppercase font-mono">
+          {user?.role || "GUEST"}
+        </Badge>
+
+        <div className="h-4 w-px bg-border" />
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground hidden sm:inline-block">
+            {user?.email}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={logout}
+            className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+            title="Sign out"
+          >
+            <LogOut className="h-3.5 w-3.5 mr-1" />
+            Sign out
+          </Button>
+        </div>
+      </div>
+    </header>
+  );
+}

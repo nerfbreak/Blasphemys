@@ -1,0 +1,503 @@
+"use client";
+
+import React, { useEffect, useState, useCallback } from "react";
+import { AppLayout } from "@/components/layout/app-layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { useSSE } from "@/lib/sse-client";
+import { formatDate } from "@/lib/utils";
+import {
+  DashboardMetrics,
+  DistributorSummary,
+  WorkerSummary,
+  AutomationRun,
+  api,
+} from "@/lib/api-client";
+import {
+  Activity,
+  Cpu,
+  Layers,
+  Store,
+  RefreshCw,
+  AlertTriangle,
+  Play,
+  StopCircle,
+  Clock,
+  Radio,
+} from "lucide-react";
+
+export default function DashboardPage() {
+  const [metrics, setMetrics] = useState<DashboardMetrics>({
+    total_workers: 4,
+    standby_workers: 3,
+    busy_workers: 1,
+    offline_workers: 0,
+    active_tasks: 1,
+    total_runs_today: 12,
+    distributors_active_count: 1,
+    distributors_total_count: 95,
+  });
+
+  const [workers, setWorkers] = useState<WorkerSummary[]>([
+    {
+      id: "wrk_01",
+      name: "worker-playwright-01",
+      status: "busy",
+      current_job_id: "run_88921",
+      last_heartbeat_at: new Date().toISOString(),
+    },
+    {
+      id: "wrk_02",
+      name: "worker-playwright-02",
+      status: "standby",
+      current_job_id: null,
+      last_heartbeat_at: new Date().toISOString(),
+    },
+    {
+      id: "wrk_03",
+      name: "worker-playwright-03",
+      status: "standby",
+      current_job_id: null,
+      last_heartbeat_at: new Date().toISOString(),
+    },
+    {
+      id: "wrk_04",
+      name: "worker-playwright-04",
+      status: "standby",
+      current_job_id: null,
+      last_heartbeat_at: new Date().toISOString(),
+    },
+  ]);
+
+  const [distributors, setDistributors] = useState<DistributorSummary[]>([
+    {
+      id: "dist_1",
+      code: "BDG01",
+      name: "Bandung Utama Distribusi",
+      warehouse: "GD_BDG_01",
+      is_active: true,
+      status: "running",
+      active_run_id: "run_88921",
+    },
+    {
+      id: "dist_2",
+      code: "JKT02",
+      name: "Jakarta Megah Niaga",
+      warehouse: "GD_JKT_02",
+      is_active: true,
+      status: "idle",
+    },
+    {
+      id: "dist_3",
+      code: "SBY01",
+      name: "Surabaya Surya Mandiri",
+      warehouse: "GD_SBY_CENTRAL",
+      is_active: true,
+      status: "idle",
+    },
+    {
+      id: "dist_4",
+      code: "MDN01",
+      name: "Medan Prima Niaga",
+      warehouse: "GD_MDN_01",
+      is_active: true,
+      status: "idle",
+    },
+  ]);
+
+  const [runs, setRuns] = useState<AutomationRun[]>([
+    {
+      id: "run_88921",
+      workflow_type: "inventory_adjustment",
+      distributor_id: "dist_1",
+      distributor_code: "BDG01",
+      distributor_name: "Bandung Utama Distribusi",
+      worker_id: "wrk_01",
+      status: "running",
+      current_step: "Applying adjustments in Newspage UI (row 42/85)",
+      progress_percent: 54,
+      created_at: new Date(Date.now() - 1000 * 60 * 4).toISOString(),
+      started_at: new Date(Date.now() - 1000 * 60 * 3).toISOString(),
+    },
+    {
+      id: "run_88920",
+      workflow_type: "sales_extraction",
+      distributor_id: "dist_2",
+      distributor_code: "JKT02",
+      distributor_name: "Jakarta Megah Niaga",
+      worker_id: "wrk_02",
+      status: "completed",
+      current_step: "Execution completed and artifacts uploaded",
+      progress_percent: 100,
+      created_at: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
+      started_at: new Date(Date.now() - 1000 * 60 * 24).toISOString(),
+      completed_at: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
+    },
+  ]);
+
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const { isConnected, events } = useSSE({
+    url: "/api/v1/events",
+    onEvent: (event) => {
+      // Dynamic live event updates
+      if (event.event === "run_update" && event.data) {
+        const updated = event.data as AutomationRun;
+        setRuns((prev) =>
+          prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
+        );
+      }
+    },
+  });
+
+  const loadData = useCallback(async () => {
+    try {
+      const [m, w, d, r] = await Promise.allSettled([
+        api.getDashboardMetrics(),
+        api.getWorkers(),
+        api.getDistributors(),
+        api.getRuns(10),
+      ]);
+
+      if (m.status === "fulfilled" && m.value) setMetrics(m.value);
+      if (w.status === "fulfilled" && w.value) setWorkers(w.value);
+      if (d.status === "fulfilled" && d.value) setDistributors(d.value);
+      if (r.status === "fulfilled" && r.value) setRuns(r.value);
+    } catch {
+      // Keep fallbacks for standalone mock state
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+    const interval = setInterval(loadData, 15000);
+    return () => clearInterval(interval);
+  }, [loadData]);
+
+  const handleCancelRun = async (runId: string) => {
+    if (!confirm("Are you sure you want to cancel this automation run?")) return;
+    setCancellingId(runId);
+    try {
+      await api.cancelRun(runId);
+      setRuns((prev) =>
+        prev.map((r) =>
+          r.id === runId ? { ...r, status: "cancelling", current_step: "Cancelling automation..." } : r
+        )
+      );
+    } catch {
+      // optimistic update for UI demonstration
+      setRuns((prev) =>
+        prev.map((r) =>
+          r.id === runId ? { ...r, status: "cancelling", current_step: "Cancelling automation..." } : r
+        )
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "running":
+        return <Badge variant="default" className="bg-blue-600 animate-pulse">Running</Badge>;
+      case "completed":
+        return <Badge variant="success">Completed</Badge>;
+      case "failed":
+        return <Badge variant="destructive">Failed</Badge>;
+      case "cancelling":
+        return <Badge variant="warning">Cancelling</Badge>;
+      case "cancelled":
+        return <Badge variant="secondary">Cancelled</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const getWorkerBadge = (status: WorkerSummary["status"]) => {
+    switch (status) {
+      case "busy":
+        return <Badge variant="default" className="bg-amber-600">Busy</Badge>;
+      case "standby":
+        return <Badge variant="success">Standby</Badge>;
+      case "offline":
+        return <Badge variant="destructive">Offline</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  return (
+    <AppLayout sseConnected={isConnected}>
+      <div className="space-y-6">
+        {/* Top Header Controls */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              Fleet & Automation Overview
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Realtime telemetry of active automation runners, workers, and Newspage jobs.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={loadData} className="h-8 text-xs font-medium">
+              <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh
+            </Button>
+          </div>
+        </div>
+
+        {/* KPI Summary Cards */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="p-4 bg-card/60">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase">Active Tasks</p>
+                <p className="text-2xl font-bold font-mono tracking-tight mt-1">{metrics.active_tasks}</p>
+              </div>
+              <div className="h-9 w-9 rounded-md bg-blue-500/10 flex items-center justify-center text-blue-500">
+                <Activity className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-center text-[11px] text-muted-foreground">
+              <span className="text-emerald-500 font-medium mr-1">●</span> {metrics.total_runs_today} total runs processed today
+            </div>
+          </Card>
+
+          <Card className="p-4 bg-card/60">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase">Worker Fleet</p>
+                <p className="text-2xl font-bold font-mono tracking-tight mt-1">
+                  {metrics.standby_workers + metrics.busy_workers}
+                  <span className="text-xs font-normal text-muted-foreground ml-1">/ {metrics.total_workers}</span>
+                </p>
+              </div>
+              <div className="h-9 w-9 rounded-md bg-purple-500/10 flex items-center justify-center text-purple-500">
+                <Cpu className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-[11px]">
+              <span className="text-emerald-500 font-semibold">{metrics.standby_workers} Standby</span>
+              <span className="text-muted-foreground">•</span>
+              <span className="text-amber-500 font-semibold">{metrics.busy_workers} Busy</span>
+              <span className="text-muted-foreground">•</span>
+              <span className="text-rose-500 font-semibold">{metrics.offline_workers} Offline</span>
+            </div>
+          </Card>
+
+          <Card className="p-4 bg-card/60">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase">Active Distributors</p>
+                <p className="text-2xl font-bold font-mono tracking-tight mt-1">
+                  {metrics.distributors_active_count}
+                  <span className="text-xs font-normal text-muted-foreground ml-1">/ {metrics.distributors_total_count}</span>
+                </p>
+              </div>
+              <div className="h-9 w-9 rounded-md bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                <Store className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 text-[11px] text-muted-foreground">
+              Distributor concurrency isolated per instance
+            </div>
+          </Card>
+
+          <Card className="p-4 bg-card/60">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase">SSE Stream</p>
+                <p className="text-2xl font-bold font-mono tracking-tight mt-1">
+                  {isConnected ? "ACTIVE" : "STANDBY"}
+                </p>
+              </div>
+              <div className={`h-9 w-9 rounded-md flex items-center justify-center ${isConnected ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"}`}>
+                <Radio className="h-5 w-5 animate-pulse" />
+              </div>
+            </div>
+            <div className="mt-3 text-[11px] text-muted-foreground">
+              {events.length} stream events recorded in buffer
+            </div>
+          </Card>
+        </div>
+
+        {/* Active Runs Table */}
+        <Card>
+          <CardHeader className="py-3 px-4 border-b border-border">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold">Live Automation Executions</CardTitle>
+              <Badge variant="outline" className="font-mono text-xs">{runs.length} Runs</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[120px]">Run ID</TableHead>
+                  <TableHead>Workflow</TableHead>
+                  <TableHead>Distributor</TableHead>
+                  <TableHead>Worker</TableHead>
+                  <TableHead>Status / Step</TableHead>
+                  <TableHead className="w-[140px]">Progress</TableHead>
+                  <TableHead className="w-[150px]">Started</TableHead>
+                  <TableHead className="text-right w-[100px]">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {runs.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-6 text-muted-foreground text-xs">
+                      No active automation executions in queue.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  runs.map((run) => (
+                    <TableRow key={run.id}>
+                      <TableCell className="font-mono text-xs font-medium">{run.id}</TableCell>
+                      <TableCell className="text-xs font-medium capitalize">
+                        {run.workflow_type.replace("_", " ")}
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-xs font-medium">{run.distributor_code}</div>
+                        <div className="text-[10px] text-muted-foreground truncate max-w-[160px]">
+                          {run.distributor_name}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {run.worker_id || "-"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {getStatusBadge(run.status)}
+                          <span className="text-xs text-muted-foreground truncate max-w-[200px]" title={run.current_step}>
+                            {run.current_step || "-"}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <Progress value={run.progress_percent || 0} className="h-1.5" />
+                          <span className="text-[10px] font-mono text-muted-foreground">
+                            {run.progress_percent || 0}%
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground font-mono">
+                        {formatDate(run.started_at || run.created_at)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {run.status === "running" || run.status === "queued" ? (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleCancelRun(run.id)}
+                            disabled={cancellingId === run.id}
+                            className="h-7 text-xs px-2"
+                          >
+                            <StopCircle className="h-3 w-3 mr-1" />
+                            Cancel
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* Lower Grid: Worker Fleet & Monitored Distributors */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Worker Fleet State */}
+          <Card>
+            <CardHeader className="py-3 px-4 border-b border-border">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold">ARQ Worker Fleet Telemetry</CardTitle>
+                <span className="text-[11px] font-mono text-muted-foreground">Heartbeat ~15s</span>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Worker</TableHead>
+                    <TableHead>State</TableHead>
+                    <TableHead>Current Job</TableHead>
+                    <TableHead className="text-right">Heartbeat</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {workers.map((w) => (
+                    <TableRow key={w.id}>
+                      <TableCell className="font-mono text-xs font-semibold">{w.name}</TableCell>
+                      <TableCell>{getWorkerBadge(w.status)}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {w.current_job_id || "None (Idle)"}
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-mono text-muted-foreground">
+                        {formatDate(w.last_heartbeat_at)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Distributor Monitored States */}
+          <Card>
+            <CardHeader className="py-3 px-4 border-b border-border">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold">Distributor Execution Locks</CardTitle>
+                <span className="text-[11px] font-mono text-muted-foreground">Max 1 Run / Dist</span>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Distributor</TableHead>
+                    <TableHead>Warehouse</TableHead>
+                    <TableHead>Lock Status</TableHead>
+                    <TableHead className="text-right">Active Job</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {distributors.map((d) => (
+                    <TableRow key={d.id}>
+                      <TableCell>
+                        <span className="font-semibold text-xs">{d.code}</span>
+                        <span className="text-muted-foreground text-xs ml-1.5 font-normal">{d.name}</span>
+                      </TableCell>
+                      <TableCell className="text-xs font-mono text-muted-foreground">
+                        {d.warehouse}
+                      </TableCell>
+                      <TableCell>
+                        {d.status === "running" ? (
+                          <Badge variant="destructive" className="text-[10px]">Locked (Busy)</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] text-emerald-500 border-emerald-500/30">
+                            Available
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                        {d.active_run_id || "-"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

@@ -1,0 +1,241 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "compaction": {
+    "auto": true,
+    "tail_turns": 10
+  },
+  "lsp": true,
+  "formatter": true,
+  "plugin": [
+    "@dietrichgebert/ponytail",
+    "./plugins/caveman/plugin.js"
+  ],
+  "mcp": {
+    "context7": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@upstash/context7-mcp@latest"
+      ],
+      "enabled": true
+    },
+    "playwright": {
+      "type": "local",
+      "command": [
+        "npx",
+        "@playwright/mcp@latest"
+      ],
+      "enabled": true
+    },
+    "shadcn": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "shadcn@latest",
+        "mcp"
+      ],
+      "enabled": true
+    },
+    "shadcnspace": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "shadcnspace-mcp@latest"
+      ],
+      "enabled": true
+    }
+  },
+  "model": "Slave/3.7FH",
+  "small_model": "Slave/3.7FL",
+  "provider": {
+    "Slave": {
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:20128/v1",
+        "apiKey": "sk-17fc494c912c2f27-du25h5-5bfc103a"
+      },
+      "models": {
+        "3.7FH": {
+          "name": "3.7FH",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.7FL": {
+          "name": "3.7FL",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.7FM": {
+          "name": "3.7FM",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.6FH": {
+          "name": "3.6FH",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.6FL": {
+          "name": "3.6FL",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.6FM": {
+          "name": "3.6FM",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.5FH": {
+          "name": "3.5FH",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.5FL": {
+          "name": "3.5FL",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.5FM": {
+          "name": "3.5FM",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.1PH": {
+          "name": "3.1PH",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "3.1PL": {
+          "name": "3.1PL",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "4.6OP": {
+          "name": "4.6OP",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "4.6SN": {
+          "name": "4.6SN",
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "model": "Slave/3.7FH"
+    },
+    "plan": {
+      "model": "Slave/3.7FH"
+    },
+    "general": {
+      "model": "Slave/3.7FM"
+    },
+    "explore": {
+      "description": "Fast explorer subagent for codebase exploration",
+      "mode": "subagent",
+      "model": "Slave/3.7FL"
+    },
+    "explorer": {
+      "description": "Fast explorer subagent for codebase exploration",
+      "mode": "subagent",
+      "model": "Slave/3.7FL"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+"use client";
+
+import React from "react";
+import { Sidebar } from "./sidebar";
+import { Header } from "./header";
+import { useAuth } from "@/lib/auth-context";
+
+interface AppLayoutProps {
+  children: React.ReactNode;
+  sseConnected?: boolean;
+}
+
+export function AppLayout({ children, sseConnected }: AppLayoutProps) {
+  const { isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-2">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <span className="text-xs text-muted-foreground font-mono">INITIALIZING NP-NEXT...</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex flex-1 flex-col pl-64">
+        <Header sseConnected={sseConnected} />
+        <main className="flex-1 p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

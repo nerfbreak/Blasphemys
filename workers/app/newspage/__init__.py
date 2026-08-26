@@ -1,0 +1,1 @@
+"""Newspage Page Objects module."""

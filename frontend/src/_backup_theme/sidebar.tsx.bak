@@ -1,0 +1,142 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth-context";
+import {
+  LayoutDashboard,
+  Layers,
+  FileSpreadsheet,
+  BarChart3,
+  TrendingUp,
+  RotateCcw,
+  Archive,
+  Store,
+  Users,
+  Settings,
+  Cpu,
+  History,
+  ShieldAlert,
+  Sliders,
+  Percent,
+} from "lucide-react";
+
+interface NavItem {
+  title: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  superuserOnly?: boolean;
+}
+
+const mainNavItems: NavItem[] = [
+  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Inventory Adjustment", href: "/inventory-adjustment", icon: Layers },
+  { title: "Sales Extraction", href: "/sales-extraction", icon: FileSpreadsheet },
+  { title: "Promotion Comparison", href: "/promotion-comparison", icon: BarChart3 },
+  { title: "Stock Mutation", href: "/stock-mutation", icon: TrendingUp },
+  { title: "Clearance Stock", href: "/clearance-stock", icon: RotateCcw },
+  { title: "Initial Stock", href: "/initial-stock", icon: Archive },
+];
+
+const adminNavItems: NavItem[] = [
+  { title: "Distributors", href: "/distributors", icon: Store, superuserOnly: true },
+  { title: "Workers Fleet", href: "/workers", icon: Cpu, superuserOnly: true },
+  { title: "Execution Runs", href: "/runs", icon: History },
+  { title: "SKU Rules", href: "/rules/sku-formatting", icon: Sliders, superuserOnly: true },
+  { title: "Multipliers", href: "/rules/multipliers", icon: Percent, superuserOnly: true },
+  { title: "Users", href: "/users", icon: Users, superuserOnly: true },
+  { title: "Audit Logs", href: "/audit-logs", icon: ShieldAlert, superuserOnly: true },
+  { title: "Settings", href: "/settings", icon: Settings, superuserOnly: true },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const { user } = useAuth();
+  const isSuperuser = user?.role === "SUPERUSER";
+
+  return (
+    <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-border bg-card">
+      <div className="flex h-14 items-center border-b border-border px-4 font-semibold tracking-tight text-foreground">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-primary-foreground font-bold text-xs">
+            NP
+          </div>
+          <span className="text-sm font-bold tracking-wider">NP-NEXT</span>
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase">
+            v1.0
+          </span>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-6">
+        <div>
+          <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Workflows
+          </div>
+          <nav className="space-y-1">
+            {mainNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.title}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div>
+          <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Management & Fleet
+          </div>
+          <nav className="space-y-1">
+            {adminNavItems
+              .filter((item) => !item.superuserOnly || isSuperuser)
+              .map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                      isActive
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.title}</span>
+                  </Link>
+                );
+              })}
+          </nav>
+        </div>
+      </div>
+
+      <div className="border-t border-border p-3">
+        <div className="flex items-center justify-between rounded-md bg-muted/40 p-2 text-xs">
+          <div className="truncate">
+            <p className="font-semibold leading-tight truncate">{user?.full_name || user?.email}</p>
+            <p className="text-[10px] text-muted-foreground font-mono">{user?.role || "OPERATOR"}</p>
+          </div>
+          <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" title="Online" />
+        </div>
+      </div>
+    </aside>
+  );
+}
